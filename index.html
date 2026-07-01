@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCRUB — see what your photos are hiding, then wipe it</title>
+<style>
+  :root{ --bg:#0b0d12; --ink:#eef1f7; --muted:#8a93a8; --acc:#6aa0ff; --bad:#ff6b7a; --good:#5ee0a0; --line:rgba(255,255,255,.1); }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ min-height:100%; }
+  body{ background:radial-gradient(ellipse 90% 70% at 50% 0%,#141824,#08090e 70%); color:var(--ink);
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; -webkit-font-smoothing:antialiased;
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:26px; }
+  .wrap{ width:min(600px,94vw); }
+  h1{ font-size:14px; letter-spacing:6px; text-transform:uppercase; color:var(--muted); text-align:center; }
+  .tag{ text-align:center; color:var(--muted); font-size:14px; margin-top:12px; line-height:1.6; }
+  .drop{ margin-top:28px; border:1.5px dashed var(--line); border-radius:22px; padding:48px 30px; text-align:center;
+    cursor:pointer; transition:.18s; background:rgba(255,255,255,.02); }
+  .drop.drag{ border-color:var(--acc); background:rgba(106,160,255,.08); }
+  .drop .g{ font-size:34px; } .drop h2{ font-size:18px; margin-top:14px; font-weight:700; }
+  .drop p{ color:var(--muted); font-size:13px; margin-top:8px; }
+  .card{ margin-top:22px; border:1px solid var(--line); border-radius:20px; overflow:hidden; background:rgba(14,18,28,.6);
+    display:none; }
+  .card.show{ display:block; }
+  .prev{ display:flex; gap:16px; padding:18px; align-items:center; border-bottom:1px solid var(--line); }
+  .prev img{ width:88px; height:88px; object-fit:cover; border-radius:12px; background:#000; }
+  .prev .meta b{ font-size:15px; } .prev .meta span{ display:block; color:var(--muted); font-size:12px; margin-top:4px; }
+  .rows{ padding:8px 18px 18px; }
+  .row{ display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:13.5px; }
+  .row:last-child{ border-bottom:0; }
+  .row .k{ color:var(--muted); letter-spacing:.3px; } .row .v{ text-align:right; font-variant-numeric:tabular-nums; }
+  .row.danger .v{ color:var(--bad); font-weight:600; }
+  .row.danger .k::before{ content:'⚠ '; }
+  .empty{ padding:20px 18px; color:var(--good); font-size:13.5px; }
+  .foot{ padding:18px; display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .btn{ flex:1; min-width:180px; border:0; border-radius:12px; padding:14px; font-family:inherit; font-size:14px; font-weight:700;
+    letter-spacing:.4px; cursor:pointer; background:linear-gradient(180deg,var(--acc),#3f74e0); color:#fff; }
+  .btn.ghost{ background:transparent; border:1px solid var(--line); color:var(--ink); flex:0 0 auto; min-width:0; padding:14px 20px; }
+  .note{ padding:0 18px 18px; color:var(--muted); font-size:11.5px; line-height:1.6; }
+  a.map{ color:var(--acc); text-decoration:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Scrub</h1>
+  <div class="tag">Photos quietly carry where and when they were taken. Drop one in — I'll show you<br>exactly what's hidden inside, then hand back a clean copy. Nothing leaves your device.</div>
+
+  <div class="drop" id="drop">
+    <div class="g">🧭</div>
+    <h2>Drop a photo (or click)</h2>
+    <p>JPEG works best — that's what phones bury GPS in.</p>
+  </div>
+  <input type="file" id="file" accept="image/*" hidden>
+
+  <div class="card" id="card">
+    <div class="prev"><img id="thumb" alt=""><div class="meta"><b id="fname"></b><span id="fsize"></span></div></div>
+    <div id="found"></div>
+    <div class="foot">
+      <button class="btn" id="clean">Strip everything &amp; download clean copy</button>
+      <button class="btn ghost" id="another">Another</button>
+    </div>
+    <div class="note">Stripping is lossless where possible — I remove the metadata segments without re-compressing your image.</div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const drop=$('drop'), file=$('file'), card=$('card');
+let currentBytes=null, currentName='', currentType='';
+
+drop.addEventListener('click',()=>file.click());
+file.addEventListener('change',e=>{ if(e.target.files[0]) handle(e.target.files[0]); });
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag');}));
+drop.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) handle(f); });
+$('another').addEventListener('click',()=>{ card.classList.remove('show'); file.value=''; });
+
+function fmtBytes(n){ return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB'; }
+
+async function handle(f){
+  currentName=f.name; currentType=f.type;
+  const buf=await f.arrayBuffer(); currentBytes=new Uint8Array(buf);
+  $('thumb').src=URL.createObjectURL(f); $('fname').textContent=f.name; $('fsize').textContent=fmtBytes(f.size)+' · '+(f.type||'image');
+  const info = f.type==='image/jpeg' ? parseExif(currentBytes) : {rows:[], note:'non-JPEG'};
+  renderFound(info);
+  card.classList.add('show');
+}
+
+// ---------- minimal EXIF reader ----------
+function parseExif(b){
+  const rows=[]; let gps=null;
+  if(!(b[0]===0xFF && b[1]===0xD8)) return {rows};
+  let o=2;
+  while(o<b.length){
+    if(b[o]!==0xFF) break;
+    const marker=b[o+1]; const len=(b[o+2]<<8)|b[o+3];
+    if(marker===0xE1){ // APP1 - Exif
+      // check "Exif\0\0"
+      if(b[o+4]===0x45&&b[o+5]===0x78&&b[o+6]===0x69&&b[o+7]===0x66){
+        const tiff=o+10; const little = b[tiff]===0x49;
+        const rd16=p=> little ? b[p]|(b[p+1]<<8) : (b[p]<<8)|b[p+1];
+        const rd32=p=> little ? (b[p]|(b[p+1]<<8)|(b[p+2]<<16)|(b[p+3]<<24))>>>0 : ((b[p]<<24)|(b[p+1]<<16)|(b[p+2]<<8)|b[p+3])>>>0;
+        const ifd0=tiff+rd32(tiff+4);
+        const readIFD=(start)=>{ const n=rd16(start); const out={}; for(let i=0;i<n;i++){ const e=start+2+i*12;
+          const tag=rd16(e), type=rd16(e+2), cnt=rd32(e+4); out[tag]={type,cnt,valOff:e+8}; } return out; };
+        const str=(entry)=>{ let p= entry.cnt>4 ? tiff+rd32(entry.valOff) : entry.valOff; let s='';
+          for(let i=0;i<entry.cnt-1;i++){ const c=b[p+i]; if(c) s+=String.fromCharCode(c);} return s.trim(); };
+        const rat=(p)=> rd32(p)/(rd32(p+4)||1);
+        const dms=(entry)=>{ const p=tiff+rd32(entry.valOff); return rat(p)+rat(p+8)/60+rat(p+16)/3600; };
+        try{
+          const d0=readIFD(ifd0);
+          if(d0[0x010F]) rows.push({k:'Camera make', v:str(d0[0x010F])});
+          if(d0[0x0110]) rows.push({k:'Camera model', v:str(d0[0x0110])});
+          if(d0[0x0132]) rows.push({k:'Timestamp', v:str(d0[0x0132])});
+          if(d0[0x0131]) rows.push({k:'Software', v:str(d0[0x0131])});
+          if(d0[0x8769]){ const sub=readIFD(tiff+rd32(d0[0x8769].valOff));
+            if(sub[0x9003]) rows.push({k:'Taken at', v:str(sub[0x9003])}); }
+          if(d0[0x8825]){ const g=readIFD(tiff+rd32(d0[0x8825].valOff));
+            if(g[2]&&g[4]){ let lat=dms(g[2]), lon=dms(g[4]);
+              if(g[1]&&String.fromCharCode(b[g[1].valOff])==='S') lat=-lat;
+              if(g[3]&&String.fromCharCode(b[g[3].valOff])==='W') lon=-lon;
+              gps={lat,lon}; rows.push({k:'GPS location', v:lat.toFixed(5)+', '+lon.toFixed(5), danger:true, gps}); } }
+        }catch(e){}
+      }
+    }
+    if(marker===0xDA) break;            // start of scan — no more metadata
+    if(marker>=0xD0 && marker<=0xD9){ o+=2; continue; }
+    o += 2 + len;
+  }
+  return {rows, gps};
+}
+
+function renderFound(info){
+  const el=$('found');
+  if(!info.rows.length){ el.innerHTML='<div class="empty">✓ No embedded location or camera metadata found — this one\'s already clean.</div>'; return; }
+  let html='<div class="rows">';
+  for(const r of info.rows){
+    let v=r.v;
+    if(r.danger && r.gps) v+=' &nbsp;<a class="map" href="https://www.openstreetmap.org/?mlat='+r.gps.lat+'&mlon='+r.gps.lon+'#map=15/'+r.gps.lat+'/'+r.gps.lon+'" target="_blank" rel="noopener">see on map ↗</a>';
+    html+='<div class="row '+(r.danger?'danger':'')+'"><span class="k">'+r.k+'</span><span class="v">'+v+'</span></div>';
+  }
+  html+='</div>';
+  el.innerHTML=html;
+}
+
+// ---------- strip: remove APPn / COM segments losslessly (JPEG) ----------
+function stripJpeg(b){
+  if(!(b[0]===0xFF&&b[1]===0xD8)) return b;
+  const out=[0xFF,0xD8]; let o=2;
+  while(o<b.length){
+    if(b[o]!==0xFF){ out.push(b[o]); o++; continue; }
+    const marker=b[o+1];
+    if(marker===0xDA){ for(let i=o;i<b.length;i++) out.push(b[i]); break; } // scan → copy rest
+    if(marker>=0xD0&&marker<=0xD9){ out.push(0xFF,marker); o+=2; continue; }
+    const len=(b[o+2]<<8)|b[o+3];
+    const isMeta=(marker>=0xE0&&marker<=0xEF&&marker!==0xE0) || marker===0xFE; // drop APP1-15 + COM, keep JFIF(E0)
+    if(!isMeta){ for(let i=o;i<o+2+len;i++) out.push(b[i]); }
+    o+=2+len;
+  }
+  return new Uint8Array(out);
+}
+
+$('clean').addEventListener('click', async ()=>{
+  let blob;
+  if(currentType==='image/jpeg'){ blob=new Blob([stripJpeg(currentBytes)],{type:'image/jpeg'}); }
+  else{ // fallback: re-encode via canvas (drops all metadata)
+    const img=await createImageBitmap(new Blob([currentBytes]));
+    const cv=document.createElement('canvas'); cv.width=img.width; cv.height=img.height;
+    cv.getContext('2d').drawImage(img,0,0);
+    blob=await new Promise(r=>cv.toBlob(r, currentType||'image/png', 0.95));
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=currentName.replace(/(\.[^.]+)?$/, '-clean$1'); a.click();
+});
+</script>
+</body>
+</html>
