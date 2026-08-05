@@ -4,49 +4,61 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SCRUB — see what your photos are hiding, then wipe it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{ --bg:#0b0d12; --ink:#eef1f7; --muted:#8a93a8; --acc:#6aa0ff; --bad:#ff6b7a; --good:#5ee0a0; --line:rgba(255,255,255,.1); }
+  :root{ --paper:#e6e2d6; --paper2:#dcd7c6; --folder-line:#b7ae95; --ink:#1e1d19; --muted:#6d6858;
+    --stamp:#a3271c; --clear:#2f6b4f; --mono:'IBM Plex Mono',monospace; }
   *{ margin:0; padding:0; box-sizing:border-box; }
   html,body{ min-height:100%; }
-  body{ background:radial-gradient(ellipse 90% 70% at 50% 0%,#141824,#08090e 70%); color:var(--ink);
-    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; -webkit-font-smoothing:antialiased;
+  body{ background:
+      radial-gradient(1000px 600px at 85% -10%, rgba(255,255,255,.35), transparent 55%),
+      var(--paper);
+    color:var(--ink); font-family:var(--mono); -webkit-font-smoothing:antialiased;
     min-height:100vh; display:flex; align-items:center; justify-content:center; padding:26px; }
-  .wrap{ width:min(600px,94vw); }
-  h1{ font-size:14px; letter-spacing:6px; text-transform:uppercase; color:var(--muted); text-align:center; }
-  .tag{ text-align:center; color:var(--muted); font-size:14px; margin-top:12px; line-height:1.6; }
-  .drop{ margin-top:28px; border:1.5px dashed var(--line); border-radius:22px; padding:48px 30px; text-align:center;
-    cursor:pointer; transition:.18s; background:rgba(255,255,255,.02); }
-  .drop.drag{ border-color:var(--acc); background:rgba(106,160,255,.08); }
-  .drop .g{ font-size:34px; } .drop h2{ font-size:18px; margin-top:14px; font-weight:700; }
-  .drop p{ color:var(--muted); font-size:13px; margin-top:8px; }
-  .card{ margin-top:22px; border:1px solid var(--line); border-radius:20px; overflow:hidden; background:rgba(14,18,28,.6);
+  .wrap{ width:min(600px,94vw); background:var(--paper2); border:1px solid var(--folder-line);
+    box-shadow:0 24px 55px rgba(20,18,10,.22); position:relative; overflow:hidden; }
+  .wrap::before{ content:'CASE FILE'; position:absolute; top:16px; right:-38px; transform:rotate(38deg);
+    font-size:11px; font-weight:700; letter-spacing:.3em; color:var(--stamp); opacity:.55;
+    border:2px solid var(--stamp); padding:3px 44px; }
+  h1{ font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:30px 34px 0; }
+  .tag{ color:var(--muted); font-size:12.5px; margin:12px 34px 0; line-height:1.7; max-width:48ch; }
+  .drop{ margin:24px 34px 0; border:1.5px dashed var(--folder-line); padding:36px 26px; text-align:center;
+    cursor:pointer; transition:.18s; background:rgba(0,0,0,.015); }
+  .drop.drag{ border-color:var(--stamp); background:rgba(163,39,28,.06); }
+  .drop .g{ font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--stamp); font-weight:600; }
+  .drop h2{ font-size:15px; margin-top:12px; font-weight:600; }
+  .drop p{ color:var(--muted); font-size:12px; margin-top:7px; }
+  .card{ margin:22px 0 0; border-top:1px dashed var(--folder-line); background:rgba(0,0,0,.02);
     display:none; }
   .card.show{ display:block; }
-  .prev{ display:flex; gap:16px; padding:18px; align-items:center; border-bottom:1px solid var(--line); }
-  .prev img{ width:88px; height:88px; object-fit:cover; border-radius:12px; background:#000; }
-  .prev .meta b{ font-size:15px; } .prev .meta span{ display:block; color:var(--muted); font-size:12px; margin-top:4px; }
-  .rows{ padding:8px 18px 18px; }
-  .row{ display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-bottom:1px solid rgba(255,255,255,.05); font-size:13.5px; }
+  .prev{ display:flex; gap:16px; padding:20px 34px; align-items:center; border-bottom:1px solid var(--folder-line); }
+  .prev img{ width:72px; height:72px; object-fit:cover; border:1px solid var(--folder-line); filter:grayscale(.15); }
+  .prev .meta b{ font-size:13.5px; } .prev .meta span{ display:block; color:var(--muted); font-size:11px; margin-top:5px; }
+  .rows{ padding:6px 34px 16px; }
+  .row{ display:flex; justify-content:space-between; gap:14px; padding:10px 0; border-bottom:1px solid rgba(0,0,0,.08); font-size:12.5px; }
   .row:last-child{ border-bottom:0; }
-  .row .k{ color:var(--muted); letter-spacing:.3px; } .row .v{ text-align:right; font-variant-numeric:tabular-nums; }
-  .row.danger .v{ color:var(--bad); font-weight:600; }
-  .row.danger .k::before{ content:'⚠ '; }
-  .empty{ padding:20px 18px; color:var(--good); font-size:13.5px; }
-  .foot{ padding:18px; display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); flex-wrap:wrap; }
-  .btn{ flex:1; min-width:180px; border:0; border-radius:12px; padding:14px; font-family:inherit; font-size:14px; font-weight:700;
-    letter-spacing:.4px; cursor:pointer; background:linear-gradient(180deg,var(--acc),#3f74e0); color:#fff; }
-  .btn.ghost{ background:transparent; border:1px solid var(--line); color:var(--ink); flex:0 0 auto; min-width:0; padding:14px 20px; }
-  .note{ padding:0 18px 18px; color:var(--muted); font-size:11.5px; line-height:1.6; }
-  a.map{ color:var(--acc); text-decoration:none; }
+  .row .k{ color:var(--muted); letter-spacing:.04em; } .row .v{ text-align:right; font-variant-numeric:tabular-nums; }
+  .row.danger .v{ color:var(--stamp); font-weight:700; background:rgba(163,39,28,.08); padding:1px 6px; }
+  .row.danger .k::before{ content:'EXPOSED — '; letter-spacing:.05em; font-weight:700; color:var(--stamp); }
+  .empty{ padding:18px 34px; color:var(--clear); font-size:12.5px; font-weight:600; }
+  .empty::before{ content:'✓ CLEAR — '; }
+  .foot{ padding:20px 34px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .btn{ flex:1; min-width:200px; border:0; padding:14px; font-family:var(--mono); font-size:12.5px; font-weight:700;
+    letter-spacing:.08em; text-transform:uppercase; cursor:pointer; background:var(--ink); color:var(--paper); }
+  .btn.ghost{ background:transparent; border:1px solid var(--folder-line); color:var(--ink); flex:0 0 auto; min-width:0; padding:14px 20px; }
+  .note{ padding:0 34px 22px; color:var(--muted); font-size:10.5px; line-height:1.6; }
+  a.map{ color:var(--stamp); text-decoration:underline; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Scrub</h1>
-  <div class="tag">Photos quietly carry where and when they were taken. Drop one in — I'll show you<br>exactly what's hidden inside, then hand back a clean copy. Nothing leaves your device.</div>
+  <div class="tag">Photos quietly carry where and when they were taken. Drop one in — I'll show you exactly what's hidden inside, then hand back a clean copy. Nothing leaves your device.</div>
 
   <div class="drop" id="drop">
-    <div class="g">🧭</div>
+    <div class="g">Exhibit intake</div>
     <h2>Drop a photo (or click)</h2>
     <p>JPEG works best — that's what phones bury GPS in.</p>
   </div>
@@ -56,10 +68,10 @@
     <div class="prev"><img id="thumb" alt=""><div class="meta"><b id="fname"></b><span id="fsize"></span></div></div>
     <div id="found"></div>
     <div class="foot">
-      <button class="btn" id="clean">Strip everything &amp; download clean copy</button>
+      <button class="btn" id="clean">Strip &amp; declassify copy</button>
       <button class="btn ghost" id="another">Another</button>
     </div>
-    <div class="note">Stripping is lossless where possible — I remove the metadata segments without re-compressing your image.</div>
+    <div class="note">Stripping is lossless where possible — the metadata segments are removed without re-compressing your image.</div>
   </div>
 </div>
 <script>
