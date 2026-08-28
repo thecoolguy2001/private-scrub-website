@@ -143,7 +143,7 @@ function parseExif(b){
 
 function renderFound(info){
   const el=$('found');
-  if(!info.rows.length){ el.innerHTML='<div class="empty">✓ No embedded location or camera metadata found — this one\'s already clean.</div>'; return; }
+  if(!info.rows.length){ el.innerHTML='<div class="empty">No embedded location or camera metadata found — this one\'s already clean.</div>'; return; }
   let html='<div class="rows">';
   for(const r of info.rows){
     let v=r.v;
