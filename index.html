@@ -12,17 +12,27 @@
     --stamp:#a3271c; --clear:#2f6b4f; --mono:'IBM Plex Mono',monospace; }
   *{ margin:0; padding:0; box-sizing:border-box; }
   html,body{ min-height:100%; }
+  /* a desk, not a UI backdrop — the folder sits on it, slightly askew */
   body{ background:
-      radial-gradient(1000px 600px at 85% -10%, rgba(255,255,255,.35), transparent 55%),
-      var(--paper);
+      radial-gradient(1200px 700px at 50% -20%, rgba(255,255,255,.08), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.05) 0 2px, transparent 2px 68px),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.03) 0 1px, transparent 1px 5px),
+      #6b4b30;
     color:var(--ink); font-family:var(--mono); -webkit-font-smoothing:antialiased;
-    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:26px; }
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:48px 26px; }
   .wrap{ width:min(600px,94vw); background:var(--paper2); border:1px solid var(--folder-line);
-    box-shadow:0 24px 55px rgba(20,18,10,.22); position:relative; overflow:hidden; }
+    box-shadow:0 30px 60px rgba(10,8,4,.45); position:relative; overflow:visible; transform:rotate(-1.4deg); }
   .wrap::before{ content:'CASE FILE'; position:absolute; top:16px; right:-38px; transform:rotate(38deg);
     font-size:11px; font-weight:700; letter-spacing:.3em; color:var(--stamp); opacity:.55;
-    border:2px solid var(--stamp); padding:3px 44px; }
-  h1{ font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:30px 34px 0; }
+    border:2px solid var(--stamp); padding:3px 44px; z-index:1; }
+  /* the manila tab sticking up out of the folder */
+  .wrap::after{ content:'SCRUB'; position:absolute; top:-26px; left:26px; background:var(--paper2);
+    border:1px solid var(--folder-line); border-bottom:0; padding:6px 16px 22px; font-size:11px; font-weight:700;
+    letter-spacing:.28em; color:var(--muted); clip-path:polygon(0 100%,0 30%,14% 0,86% 0,100% 30%,100% 100%); }
+  .clip{ position:absolute; top:-10px; left:60%; width:26px; height:56px; z-index:2; pointer-events:none;
+    border:3px solid #9aa0a8; border-radius:13px; box-shadow:2px 2px 3px rgba(0,0,0,.25); transform:rotate(-8deg); }
+  .clip::after{ content:''; position:absolute; inset:6px 4px; border:3px solid #9aa0a8; border-radius:9px; }
+  h1{ font-size:12px; letter-spacing:.32em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:36px 34px 0; }
   .tag{ color:var(--muted); font-size:12.5px; margin:12px 34px 0; line-height:1.7; max-width:48ch; }
   .drop{ margin:24px 34px 0; border:1.5px dashed var(--folder-line); padding:36px 26px; text-align:center;
     cursor:pointer; transition:.18s; background:rgba(0,0,0,.015); }
@@ -54,7 +64,8 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Scrub</h1>
+  <div class="clip"></div>
+  <h1>Subject: photo metadata</h1>
   <div class="tag">Photos quietly carry where and when they were taken. Drop one in — I'll show you exactly what's hidden inside, then hand back a clean copy. Nothing leaves your device.</div>
 
   <div class="drop" id="drop">
